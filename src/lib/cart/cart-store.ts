@@ -71,7 +71,7 @@ function toLegacyLine(item: CartItem): LegacyCartLineItem {
             ),
           }
         : undefined,
-    availability: { quantityAvailable: 99 },
+    availability: { quantityAvailable: item.stock },
   };
 }
 
@@ -108,13 +108,15 @@ export const useCartStore = create<CartState>()(
       addItem: ({ product, quantity, selectedOptions }) => {
         const id = lineId(product._id, selectedOptions);
         const unitPrice = getProductEffectivePrice(product);
+        const maxStock = product.stock ?? 0;
         const existing = get().items.find((i) => i.lineId === id);
 
         if (existing) {
+          const newQty = Math.min(existing.quantity + quantity, maxStock);
           set({
             items: get().items.map((i) =>
               i.lineId === id
-                ? { ...i, quantity: i.quantity + quantity }
+                ? { ...i, quantity: newQty }
                 : i,
             ),
           });
@@ -132,10 +134,11 @@ export const useCartStore = create<CartState>()(
               image: getProductImageUrl(product),
               price: product.price,
               salePrice: unitPrice < product.price ? unitPrice : undefined,
-              quantity,
+              quantity: Math.min(quantity, maxStock),
               sku: product.sku,
               options: selectedOptions,
               currency: product.currency || "KES",
+              stock: maxStock,
             },
           ],
         });
@@ -147,7 +150,9 @@ export const useCartStore = create<CartState>()(
         }
         set({
           items: get().items.map((i) =>
-            i.lineId === lineId ? { ...i, quantity } : i,
+            i.lineId === lineId
+              ? { ...i, quantity: Math.min(quantity, i.stock) }
+              : i,
           ),
         });
       },

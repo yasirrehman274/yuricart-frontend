@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState, useRef } from "react";
 import PageHeader from "@/components/admin/PageHeader";
 import AdminPagination from "@/components/admin/AdminPagination";
 import StatusBadge from "@/components/admin/StatusBadge";
@@ -9,6 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { getAdminOrders, updateAdminOrder } from "@/lib/admin/services";
 import { AdminOrder } from "@/lib/admin/types";
 import { formatCurrency } from "@/lib/utils";
+import { Loader2 } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -23,6 +24,8 @@ function OrdersPageContent() {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const pendingUpdate = useRef<Map<string, string>>(new Map());
 
   const loadOrders = useCallback(async () => {
     setLoading(true);
@@ -47,11 +50,27 @@ function OrdersPageContent() {
   }, [loadOrders]);
 
   async function handleStatusChange(id: string, orderStatus: string) {
+    if (pendingUpdate.current.has(id)) return;
+
+    pendingUpdate.current.set(id, orderStatus);
+    setUpdatingId(id);
+
+    const previousItems = items;
+    setItems((prev) =>
+      prev.map((o) =>
+        o._id === id ? { ...o, orderStatus } : o,
+      ),
+    );
+
     try {
       await updateAdminOrder(id, { orderStatus });
       toast({ title: "Order updated" });
-      loadOrders();
+      pendingUpdate.current.delete(id);
+      setUpdatingId(null);
     } catch (error) {
+      setItems(previousItems);
+      pendingUpdate.current.delete(id);
+      setUpdatingId(null);
       toast({
         title: "Update failed",
         description: error instanceof Error ? error.message : "Unknown error",
@@ -90,24 +109,30 @@ function OrdersPageContent() {
                     <StatusBadge status={order.paymentStatus} />
                   </td>
                   <td className="px-4 py-3">
-                    <Select
-                      value={order.orderStatus}
-                      onValueChange={(value) =>
-                        handleStatusChange(order._id, value)
-                      }
-                    >
-                      <SelectTrigger className="w-36">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="pending">Pending</SelectItem>
-                        <SelectItem value="confirmed">Confirmed</SelectItem>
-                        <SelectItem value="processing">Processing</SelectItem>
-                        <SelectItem value="shipped">Shipped</SelectItem>
-                        <SelectItem value="delivered">Delivered</SelectItem>
-                        <SelectItem value="cancelled">Cancelled</SelectItem>
-                      </SelectContent>
-                    </Select>
+                    <div className="flex items-center gap-2">
+                      <Select
+                        value={order.orderStatus}
+                        onValueChange={(value) =>
+                          handleStatusChange(order._id, value)
+                        }
+                        disabled={updatingId === order._id}
+                      >
+                        <SelectTrigger className="w-36">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="pending">Pending</SelectItem>
+                          <SelectItem value="confirmed">Confirmed</SelectItem>
+                          <SelectItem value="processing">Processing</SelectItem>
+                          <SelectItem value="shipped">Shipped</SelectItem>
+                          <SelectItem value="delivered">Delivered</SelectItem>
+                          <SelectItem value="cancelled">Cancelled</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      {updatingId === order._id && (
+                        <Loader2 className="size-4 animate-spin" />
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}

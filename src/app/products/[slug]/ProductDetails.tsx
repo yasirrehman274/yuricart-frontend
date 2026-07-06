@@ -1,7 +1,7 @@
 "use client";
 
 import Badge from "@/components/ui/badge";
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import ProductOptions from "./ProductOptions";
 import { checkInStock, findVariant } from "@/lib/utils";
 import ProductPrice from "./ProductPrice";
@@ -41,10 +41,25 @@ export default function ProductDetails({
   const inStock = checkInStock(product, selectedOptions);
 
   const availableQuantity =
-    selectedVariant?.stock?.quantity ?? product.stock?.quantity;
+    selectedVariant?.stock?.quantity ?? product.stock?.quantity ?? 0;
 
-  const availableQuantityExceeded =
-    !!availableQuantity && quantity > availableQuantity;
+  const maxQuantity = Math.max(0, availableQuantity);
+  const isOutOfStock = maxQuantity === 0;
+
+  const handleQuantityChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const val = Number(e.target.value);
+      if (isNaN(val)) return;
+      if (val < 1) {
+        setQuantity(1);
+      } else if (maxQuantity > 0 && val > maxQuantity) {
+        setQuantity(maxQuantity);
+      } else {
+        setQuantity(val);
+      }
+    },
+    [maxQuantity],
+  );
 
   const selectedOptionsMedia = product.productOptions?.flatMap((option) => {
     const selectedChoice = option.choices?.find(
@@ -92,35 +107,39 @@ export default function ProductDetails({
             <Input
               name="quantity"
               type="number"
+              min={1}
+              max={maxQuantity || 1}
               value={quantity}
-              onChange={(e) => setQuantity(Number(e.target.value))}
+              onChange={handleQuantityChange}
               className="w-24"
-              disabled={!inStock}
+              disabled={isOutOfStock}
             />
-            {!!availableQuantity &&
-              (availableQuantityExceeded || availableQuantity < 10) && (
-                <span className="text-destructive">
-                  Only {availableQuantity} left in stock
-                </span>
-              )}
+            {isOutOfStock && (
+              <span className="font-semibold text-destructive">Out of Stock</span>
+            )}
+            {!isOutOfStock && maxQuantity < 10 && (
+              <span className="text-destructive">
+                Only {maxQuantity} left in stock
+              </span>
+            )}
           </div>
         </div>
 
-        {inStock ? (
+        {!isOutOfStock ? (
           <div className="flex flex-col gap-2.5">
             <div className="flex items-center gap-2.5">
               <AddToCartButton
                 product={apiProduct}
                 selectedOptions={selectedOptions}
                 quantity={quantity}
-                disabled={availableQuantityExceeded || quantity < 1}
+                disabled={quantity < 1 || quantity > maxQuantity}
                 className="w-full"
               />
               <BuyNowButton
                 product={apiProduct}
                 selectedOptions={selectedOptions}
                 quantity={quantity}
-                disabled={availableQuantityExceeded || quantity < 1}
+                disabled={quantity < 1 || quantity > maxQuantity}
               />
             </div>
 

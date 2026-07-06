@@ -123,6 +123,7 @@ export interface CartItem {
   sku?: string;
   options?: Record<string, string>;
   currency: string;
+  stock: number;
 }
 
 export interface OrderItem {
