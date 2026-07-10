@@ -64,9 +64,10 @@ function OrdersPageContent() {
 
     try {
       await updateAdminOrder(id, { orderStatus });
-      toast({ title: "Order updated" });
+      toast({ title: "Order status updated" });
       pendingUpdate.current.delete(id);
       setUpdatingId(null);
+      loadOrders();
     } catch (error) {
       setItems(previousItems);
       pendingUpdate.current.delete(id);
