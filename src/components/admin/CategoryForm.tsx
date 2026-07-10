@@ -149,9 +149,9 @@ export default function CategoryForm({
           </div>
         </div>
 
-        <FormField control={form.control} name="description" render={({ field }) => (
+        {/* <FormField control={form.control} name="description" render={({ field }) => (
           <FormItem><FormLabel>Description</FormLabel><FormControl><Textarea rows={3} {...field} /></FormControl><FormMessage /></FormItem>
-        )} />
+        )} /> */}
         <div className="grid grid-cols-2 gap-4">
           <FormField control={form.control} name="status" render={({ field }) => (
             <FormItem><FormLabel>Status</FormLabel>
